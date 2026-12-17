@@ -30,7 +30,14 @@ SHA-256:
 the ten standard PNG iconset slots, in sRGB, from 16 to 1024 pixels. It draws
 the image edge to edge without a canvas inset or a rounded-corner mask. The
 build packages them with Apple's `iconutil`. This needs no network or image
-service. The Android launcher artwork is unchanged.
+service.
+
+The same master is the icon on the other two platforms (decision 0011).
+`scripts/generate-android-icon.swift` renders the adaptive icon's three
+layers into `app/src/main/res/mipmap-*/`; those PNGs are checked in, so rerun
+it after changing the master. `ios/generate.py` pipes the master through
+`ios/Icon.swift`, which resamples it into the opaque 1024-pixel square iOS
+requires.
 
 ## Exact generation prompt
 

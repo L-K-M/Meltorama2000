@@ -43,25 +43,8 @@ for locale, suffix in [("en", ""), ("zh-Hans", "-b+zh+Hans")]:
             '"NSCameraUsageDescription" = "拍摄照片以在 Meltorama 中进行变形。";\n'
             '"NSPhotoLibraryAddUsageDescription" = "将完成的照片和动画保存到照片图库。";\n')
 
-# Preserve the Android vector paths and gradient, with the adaptive mask's
-# outer padding trimmed for the iOS squircle.
-attr = "{http://schemas.android.com/apk/res/android}"
-icon = ET.parse(android / "res/drawable/ic_launcher_foreground.xml")
-svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="13 13 82 82">',
-       '<rect width="108" height="108" fill="#0B0E1C"/>']
-for path in icon.findall("path"):
-    gradient = path.find(".//gradient")
-    if gradient is not None:
-        coords = " ".join(f'{axis}{i}="{gradient.get(attr + end + axis.upper())}"'
-                          for i, end in [(1, "start"), (2, "end")] for axis in "xy")
-        svg.append(f'<defs><linearGradient id="rim" gradientUnits="userSpaceOnUse" {coords}>')
-        for stop in gradient.findall("item"):
-            svg.append('<stop offset="%s" stop-color="%s"/>' % (
-                stop.get(attr + "offset"), stop.get(attr + "color")))
-        svg.append('</linearGradient></defs>')
-    svg.append('<path d="%s" fill="%s" opacity="%s"/>' % (
-        path.get(attr + "pathData"), path.get(attr + "fillColor", "url(#rim)"),
-        path.get(attr + "fillAlpha", "1")))
+# The launcher icon is the shared artwork master, drawn edge to edge into the
+# opaque 1024 px square iOS requires; Icon.swift does that resample in sRGB.
 catalog = output / "Assets.xcassets"
 slot = catalog / "AppIcon.appiconset"
 slot.mkdir(parents=True, exist_ok=True)
@@ -70,7 +53,7 @@ info = {"version": 1, "author": "xcode"}
 (slot / "Contents.json").write_text(json.dumps({"info": info, "images": [
     {"filename": "Icon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}]}))
 subprocess.run(["swift", str(ios / "Icon.swift"), str(slot / "Icon.png")],
-               input="".join(svg + ["</svg>"]), text=True, check=True)
+               input=(root / "macos/Artwork/MeltoramaIcon.png").read_bytes(), check=True)
 shutil.copyfile(android / "res/drawable-nodpi/logo_wordmark.webp", output / "wordmark.webp")
 build = (root / "app/build.gradle.kts").read_text()
 os.environ["VERSION_NAME"] = re.search(r'versionName = "([^"]+)"', build).group(1)

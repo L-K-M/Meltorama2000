@@ -227,6 +227,14 @@ lives in `engine/core` as pure JVM classes.
   (`ChromeButton`/`ChromeIconButton`), one light source for every bevel
   (above, slightly left). Colors come from `ui/theme/Color.kt` — no ad-hoc
   Color(0x…) in screens.
+- **The launcher icon is generated artwork, not a vector.** Every platform
+  shows `macos/Artwork/MeltoramaIcon.png` (decision 0011).
+  `scripts/generate-android-icon.swift` renders the adaptive icon's
+  background, foreground and monochrome layers into
+  `app/src/main/res/mipmap-*/`. Those PNGs are checked in, so rerun the
+  script and commit the result whenever the master or one of its constants
+  changes; nothing in CI regenerates them. The system tints the monochrome
+  layer, so only its alpha carries meaning.
 - Scripts follow the family house style: header comment doubles as
   `--help` via the awk one-liner; `==>` / `--` / `!!` log prefixes;
   `set -euo pipefail`.
@@ -402,8 +410,8 @@ lives in `engine/core` as pure JVM classes.
   and readable PNGs. A restricted filesystem sandbox can cause a false failure
   for valid slots. Retry the same compiler invocation with the normal approval
   mechanism before changing valid artwork or packaging code.
-  Android retains its hand-authored droplet vector. Samples are the same
-  repo-generated public-domain assets documented above.
+  The same master is the icon on Android and iPhone too (decision 0011).
+  Samples are the same repo-generated public-domain assets documented above.
 - Native user-facing copy lives in `en.lproj` and `zh-Hans.lproj`, accessed
   through `L` and `LF`; tool terminology follows Android's Chinese resources.
   Samples, shaders, and localization use `ResourceBundle`, which resolves the
@@ -670,10 +678,11 @@ installation intact. The two apps have separate project shelves.
 Generate the iPhone project with `python3 ios/generate.py` before building
 with Xcode. Regenerate after adding files, changing resources, or bumping
 the Android version. XcodeGen derives the project, localized strings and
-version settings from tracked sources. The launcher uses the Android
-droplet paths and stops. The four GLES 3 shaders come directly from
-`GlShaders.kt`, including the high precision field samplers. Desktop GLSL
-has different precision defaults and cannot be substituted.
+version settings from tracked sources. The launcher icon is the shared
+artwork master resampled to 1024 pixels by `ios/Icon.swift`. The four
+GLES 3 shaders come directly from `GlShaders.kt`, including the high
+precision field samplers. Desktop GLSL has different precision defaults
+and cannot be substituted.
 
 The iPhone target compiles the same Swift core, session, thumbnailer and
 exporters as the Mac. iOS uses a private, backup-excluded project shelf and
