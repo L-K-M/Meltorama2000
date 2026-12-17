@@ -40,7 +40,7 @@ let backgroundDarken: Float = 0.22
 /// opaque, the green garden and the dark nose are not.
 let matteLow: Float = 10
 let matteHigh: Float = 46
-let matteBlur: CGFloat = 0.9
+let matteBlur: CGFloat = 0.6
 
 let densities: [(folder: String, scale: CGFloat)] = [
     ("mdpi", 1), ("hdpi", 1.5), ("xhdpi", 2), ("xxhdpi", 3), ("xxxhdpi", 4)
@@ -58,19 +58,19 @@ func makeContext(_ pixels: Int, opaque: Bool) -> CGContext {
     return context
 }
 
-/// Draws `image` into `rect`, halving in between when the reduction is
-/// large enough that a single resample would alias the fur.
+/// Draws `image` into `rect`, halving in between while the reduction is large
+/// enough that a single resample would alias the fur.
 func draw(_ image: CGImage, in rect: CGRect, on context: CGContext) {
-    let ratio = max(image.width, 1) / Int(max(rect.width, 1))
-    if ratio > 3 {
-        let half = makeContext(max(Int(rect.width) * 2, 1), opaque: false)
-        half.draw(image, in: CGRect(x: 0, y: 0, width: half.width, height: half.height))
-        if let stepped = half.makeImage() {
-            context.draw(stepped, in: rect)
-            return
-        }
+    var current = image
+    var steps: [CGContext] = []
+    while max(current.width, 1) / Int(max(rect.width, 1)) > 3 {
+        let half = makeContext(max(current.width / 2, 1), opaque: false)
+        half.draw(current, in: CGRect(x: 0, y: 0, width: half.width, height: half.height))
+        guard let stepped = half.makeImage() else { break }
+        steps.append(half)
+        current = stepped
     }
-    context.draw(image, in: rect)
+    context.draw(current, in: rect)
 }
 
 func visibleRect(_ pixels: Int) -> CGRect {
@@ -80,10 +80,18 @@ func visibleRect(_ pixels: Int) -> CGRect {
                   width: side, height: side)
 }
 
-/// Three box passes approximate a Gaussian; edges clamp, so a blurred layer
-/// keeps the colours at its border instead of fading to black.
+/// Three box passes approximate a Gaussian of about `radius`; edges clamp, so
+/// a blurred layer keeps the colours at its border instead of fading to black.
 func blur(_ values: [Float], width: Int, height: Int, radius: Int) -> [Float] {
     guard radius > 0 else { return values }
+    var current = values
+    for _ in 0..<3 {
+        current = boxPass(current, width: width, height: height, radius: radius)
+    }
+    return current
+}
+
+func boxPass(_ values: [Float], width: Int, height: Int, radius: Int) -> [Float] {
     let window = Float(2 * radius + 1)
     var horizontal = [Float](repeating: 0, count: values.count)
     for y in 0..<height {
