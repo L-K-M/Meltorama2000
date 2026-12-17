@@ -26,7 +26,7 @@ xattr -dr com.apple.quarantine "/Applications/Meltorama.app"
     <img height="500" src="media-sources/screenshot2.jpeg">
 </div>
 
-Meltorama 2000 is a fun photo-warping app for Android and macOS in the spirit
+Meltorama 2000 is a fun photo-warping app for Android, iPhone and macOS in the spirit
 of Kai's Power Goo, the 1996 "Realtime Liquid Image Funware". Open a photo, drag a
 finger or mouse through it like wet paint, balloon an eye, shrink a chin, twirl the
 whole thing into a spiral — then save or share the result.
@@ -81,3 +81,11 @@ Build and launch with `scripts/build.sh --run`, or install straight into
 `--universal`). The native editor includes the full brush
 palette, effects, lenses, Fusion, and GOOvie exports, using compatible project
 packages. See [macos/README.md](macos/README.md) for builds, interaction, and recovery.
+
+## Native iPhone application
+
+Run `python3 ios/generate.py` with XcodeGen installed. The iPhone app
+uses the Android brushes, samples and console artwork with a native
+photo picker, camera, project shelf and share sheet. It bundles no
+third-party code. See [ios/README.md](ios/README.md) for automatic
+signing, device installation and tests.

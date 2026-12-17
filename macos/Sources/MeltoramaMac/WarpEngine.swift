@@ -1,8 +1,13 @@
-import AppKit
+import Foundation
 import CoreGraphics
 import ImageIO
 import MeltoramaCore
+#if os(iOS)
+import OpenGLES
+#else
+import AppKit
 import OpenGL.GL3
+#endif
 
 /// A field tween uses independent immutable revisions, including undo branches.
 struct WarpTween: Sendable {
@@ -35,7 +40,11 @@ enum WarpError: LocalizedError {
 /// same replay/stamp/render path. The GLSL resources preserve the Android math.
 final class WarpEngine: @unchecked Sendable {
     private let lock = NSLock()
+    #if os(iOS)
+    private let context: EAGLContext
+    #else
     private let context: NSOpenGLContext
+    #endif
     private var stampProgram: GLuint = 0
     private var warpProgram: GLuint = 0
     private var vao: GLuint = 0
@@ -66,6 +75,11 @@ final class WarpEngine: @unchecked Sendable {
     private(set) var maxTextureSize = 4096
 
     init() throws {
+        #if os(iOS)
+        try ForegroundGPU.enter()
+        defer { ForegroundGPU.leave() }
+        guard let context = EAGLContext(api: .openGLES3) else { throw WarpError.unavailable }
+        #else
         let attributes: [NSOpenGLPixelFormatAttribute] = [
             UInt32(NSOpenGLPFAOpenGLProfile), UInt32(NSOpenGLProfileVersion3_2Core),
             UInt32(NSOpenGLPFAAccelerated), UInt32(NSOpenGLPFAColorSize), 24,
@@ -75,9 +89,15 @@ final class WarpEngine: @unchecked Sendable {
               let context = NSOpenGLContext(format: format, share: nil) else {
             throw WarpError.unavailable
         }
+        #endif
         self.context = context
+        #if os(iOS)
+        guard EAGLContext.setCurrent(context) else { throw WarpError.unavailable }
+        defer { EAGLContext.setCurrent(nil) }
+        #else
         context.makeCurrentContext()
         defer { NSOpenGLContext.clearCurrentContext() }
+        #endif
         var maximum: GLint = 0
         glGetIntegerv(GLenum(GL_MAX_TEXTURE_SIZE), &maximum)
         guard maximum > 0 else { throw WarpError.unavailable }
@@ -96,6 +116,9 @@ final class WarpEngine: @unchecked Sendable {
         glDisable(GLenum(GL_BLEND))
     }
 
+    // Each EAGL context owns an unshared group. Releasing it frees all GL
+    // objects without issuing drawing commands after iOS backgrounds the app.
+    #if os(macOS)
     deinit {
         context.makeCurrentContext()
         liveField?.delete()
@@ -113,6 +136,8 @@ final class WarpEngine: @unchecked Sendable {
         NSOpenGLContext.clearCurrentContext()
     }
 
+    #endif
+
     /// Output dimensions are explicit. A requested full-resolution export is
     /// decoded at that resolution up to the hardware texture limit, while the
     /// smooth displacement field retains the shared 1024-texel Android cap.
@@ -121,9 +146,18 @@ final class WarpEngine: @unchecked Sendable {
                 showFreeze: Bool = false) throws -> CGImage {
         lock.lock()
         defer { lock.unlock() }
+        #if os(iOS)
+        try ForegroundGPU.enter()
+        defer { ForegroundGPU.leave() }
+        #endif
         rewindTargetBuildCount = 0
+        #if os(iOS)
+        guard EAGLContext.setCurrent(context) else { throw WarpError.unavailable }
+        defer { EAGLContext.setCurrent(nil) }
+        #else
         context.makeCurrentContext()
         defer { NSOpenGLContext.clearCurrentContext() }
+        #endif
         defer {
             glBindFramebuffer(GLenum(GL_FRAMEBUFFER), 0)
             // A field must not remain bound while the next replay writes it,

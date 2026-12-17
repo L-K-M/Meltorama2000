@@ -1,6 +1,9 @@
 import Foundation
 import MeltoramaCore
 
+#if os(iOS)
+let ResourceBundle = Bundle.main
+#else
 /// SwiftPM resources are a separate bundle inside the installed application.
 /// Both native AppKit copy and SwiftUI labels resolve against that same bundle.
 enum ResourceBundleResolver {
@@ -36,6 +39,8 @@ let ResourceBundle: Bundle = {
     }
     return bundle
 }()
+
+#endif
 
 func L(_ key: String) -> String {
     NSLocalizedString(key, bundle: ResourceBundle, comment: "")

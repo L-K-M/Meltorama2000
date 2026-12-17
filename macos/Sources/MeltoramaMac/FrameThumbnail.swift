@@ -15,7 +15,11 @@ struct FrameThumbnail: View {
 
     var body: some View {
         ZStack {
+            #if os(iOS)
+            Color(uiColor: .secondarySystemBackground)
+            #else
             Color(nsColor: .controlBackgroundColor)
+            #endif
             if let image {
                 Image(decorative: image, scale: 2).resizable().scaledToFit()
             } else {

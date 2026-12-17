@@ -1,10 +1,19 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 import Combine
 import MeltoramaCore
 
 final class EditorSession: ObservableObject {
+    #if os(macOS)
     weak var document: GooDocument?
+    #else
+    private var savedAssets = false
+    @Published var pickingFusion = false
+    @Published private(set) var needsSave = false
+    private var deals: [Int64: (before: GlobalParams, after: GlobalParams)] = [:]
+    #endif
     @Published var state = ProjectDocument()
     @Published var source = Data() { didSet { if source != oldValue { invalidatePreview() } } }
     @Published var fusion: Data? { didSet { if fusion != oldValue { invalidatePreview() } } }
@@ -68,7 +77,9 @@ final class EditorSession: ObservableObject {
     private var copyTask: Task<Void, Never>?
     private var copyGeneration = 0
     private(set) var activeExportID: UUID?
+    #if os(macOS)
     @Published private(set) var sharingCoordinator: NativeSharingCoordinator?
+    #endif
     private var continuousUndoGroup: (manager: UndoManager, groupsByEvent: Bool, baseLevel: Int)?
     var activeStroke: Stroke?
     private var lastPoint: CGPoint?
@@ -94,7 +105,9 @@ final class EditorSession: ObservableObject {
     static let recoveryDirectory: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Meltorama/Recovery", isDirectory: true)
     var hasPhoto: Bool { !source.isEmpty }
     var canExport: Bool { hasPhoto && progress == nil && activeExportID == nil }
+    #if os(macOS)
     var canShare: Bool { canExport && sharingCoordinator == nil }
+    #endif
     var aspect: Float { Float(imageSize.width / max(1, imageSize.height)) }
     var currentRevision: Int64 { state.log.history.indices.contains(state.log.cursor) ? state.log.history[state.log.cursor] : 0 }
     var hint: String {
@@ -117,9 +130,13 @@ final class EditorSession: ObservableObject {
         source = package.sourceData
         fusion = package.fusionData
         do { imageSize = try WarpEngine.imageSize(data: source, crop: state.crop) } catch { self.error = localizedError(error).localizedDescription }
+        #if os(macOS)
         document?.displayName = name
         document?.undoManager?.removeAllActions()
         if markEdited { document?.updateChangeCount(.changeDone); scheduleRecovery() }
+        #else
+        savedAssets = false
+        #endif
         live = true
         playing = false
         selectedLens = nil
@@ -146,6 +163,7 @@ final class EditorSession: ObservableObject {
         guard let url = ResourceBundle.url(forResource: name, withExtension: "png") else { error = L("The bundled sample could not be found."); return }
         do { importSource(try Data(contentsOf: url), name: name == "goo-guy" ? L("Goo Guy") : L("Candy Blobs")) } catch { self.error = localizedError(error).localizedDescription }
     }
+    #if os(macOS)
     func importFusion() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
@@ -162,9 +180,29 @@ final class EditorSession: ObservableObject {
             changed()
         } catch { self.error = localizedError(error).localizedDescription }
     }
+    #else
+    func importFusion() { pickingFusion = true }
+    func moveHistory(redo: Bool) {
+        finishStroke()
+        guard redo ? state.log.canRedo : state.log.canUndo else { return }
+        let from = currentRevision
+        state.log.cursor += redo ? 1 : -1
+        if let deal = deals[redo ? currentRevision : from] {
+            state.globals = redo ? deal.after : deal.before
+        }
+        invalidatePreview()
+        live = true
+        playing = false
+        changed()
+    }
+    #endif
     func setFusion(_ data: Data?) {
+        #if os(macOS)
         let old = fusion
         document?.undoManager?.registerUndo(withTarget: self) { $0.setFusion(old) }
+        #else
+        savedAssets = false
+        #endif
         fusion = data
         state.fusion = data == nil ? nil : "fusion.img"
         changed()
@@ -174,7 +212,15 @@ final class EditorSession: ObservableObject {
         let before = state
         body(&state)
         guard before != state else { return }
-        if before.crop != state.crop { invalidatePreview() }
+        if before.crop != state.crop {
+            invalidatePreview()
+            #if os(iOS)
+            holds = []
+            portalPoints = []
+            echoAnchor = nil
+            selectedLens = nil
+            #endif
+        }
         registerUndo(before, name: name)
         live = true; playing = false
         changed()
@@ -182,6 +228,7 @@ final class EditorSession: ObservableObject {
     func beginContinuousEdit() {
         guard continuousUndoGroup == nil else { return }
         finishStroke()
+        #if os(macOS)
         guard let manager = document?.undoManager else { return }
         let automatic = manager.groupsByEvent
         manager.groupsByEvent = false
@@ -191,6 +238,7 @@ final class EditorSession: ObservableObject {
         let baseLevel = manager.groupingLevel
         manager.beginUndoGrouping()
         continuousUndoGroup = (manager, automatic, baseLevel)
+        #endif
     }
     func endContinuousEdit() {
         guard let group = continuousUndoGroup else { return }
@@ -199,8 +247,14 @@ final class EditorSession: ObservableObject {
         group.manager.groupsByEvent = group.groupsByEvent
     }
     private func registerUndo(_ before: ProjectDocument, name: String) {
+        #if os(iOS)
+        if name == "Deal Goo" {
+            deals[currentRevision] = (before.globals, state.globals)
+        }
+        #else
         document?.undoManager?.registerUndo(withTarget: self) { $0.restore(before, name: name) }
         document?.undoManager?.setActionName(L(name))
+        #endif
     }
     private func restore(_ snapshot: ProjectDocument, name: String) {
         let before = state
@@ -222,6 +276,7 @@ final class EditorSession: ObservableObject {
         changed()
     }
     private func changed() {
+        #if os(macOS)
         // In-place autosaving does not automatically count mutations of our
         // value model. Undo/redo must move the same count in the opposite way.
         if let document {
@@ -229,6 +284,7 @@ final class EditorSession: ObservableObject {
             else if document.undoManager?.isRedoing == true { document.updateChangeCount(.changeRedone) }
             else { document.updateChangeCount(.changeDone) }
         }
+        #endif
         scheduleRecovery()
         refreshPlaybackClock()
         requestRender()
@@ -240,6 +296,9 @@ final class EditorSession: ObservableObject {
     }
     private func markRecoveryNeeded() {
         recoveryNeeded = true
+        #if os(iOS)
+        if !needsSave { needsSave = true }
+        #endif
         guard recoveryCeilingTimer == nil else { return }
         recoveryCeilingTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, self.recoveryNeeded else { return }
@@ -255,20 +314,36 @@ final class EditorSession: ObservableObject {
                 try log.push(stroke)
                 snapshot.log = log.snapshot(pins: snapshot.keyframes.map(\.revision))
             }
+            #if os(macOS)
             try FileManager.default.createDirectory(at: recoveryURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try ProjectPackage(document: snapshot, sourceData: source, fusionData: fusion).write(to: recoveryURL)
+            #else
+            guard recoveryNeeded else { return }
+            try Shelf.save(ProjectPackage(document: snapshot, sourceData: source, fusionData: fusion),
+                           preview: image, at: recoveryURL, reuseAssets: savedAssets)
+            savedAssets = true
+            needsSave = false
+            #endif
             recoveryNeeded = false
             recoveryCeilingTimer?.invalidate()
             recoveryCeilingTimer = nil
         }
         catch { self.error = LF("Recovery could not be saved: %@", localizedError(error).localizedDescription) }
     }
+    #if os(iOS)
+    func saveProject() -> Bool {
+        finishStroke()
+        writeRecovery()
+        return !recoveryNeeded
+    }
+    #else
     func removeRecovery() {
         recoveryTimer?.invalidate(); recoveryTimer = nil
         recoveryCeilingTimer?.invalidate(); recoveryCeilingTimer = nil
         recoveryNeeded = false
         try? FileManager.default.removeItem(at: recoveryURL)
     }
+    #endif
     func stopTimers() {
         finishStroke(); recoveryTimer?.invalidate(); recoveryCeilingTimer?.invalidate()
         playbackTimer?.invalidate(); pumpTimer?.invalidate(); lastPlaybackTick = nil
@@ -372,6 +447,7 @@ final class EditorSession: ObservableObject {
         }
     }
     func actualSize() { zoom = CanvasGeometry.actualSizeZoom(image: imageSize, viewport: viewportSize, backingScale: viewportBackingScale); pan = .zero; rotation = 0 }
+    #if os(macOS)
     func confirmReset() {
         guard hasPhoto else { return }
         let alert = NSAlert()
@@ -381,6 +457,7 @@ final class EditorSession: ObservableObject {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         resetGoo()
     }
+    #endif
     func resetGoo() {
         finishStroke()
         do {
@@ -456,6 +533,7 @@ final class EditorSession: ObservableObject {
             self.requestRender()
         }
     }
+    #if os(macOS)
     @discardableResult func copyImage(to pasteboard: NSPasteboard = .general) -> Task<Void, Never>? {
         document?.commitPendingEditing()
         guard hasPhoto else { return nil }
@@ -580,6 +658,7 @@ final class EditorSession: ObservableObject {
         progress = nil
     }
     func cancelExport() { exportTask?.cancel() }
+    #endif
 
     func beginStroke(_ point: CGPoint, option: Bool = false, displayHeight: CGFloat = 700) {
         guard hasPhoto, progress == nil, !compareOriginal else { return }
@@ -593,6 +672,8 @@ final class EditorSession: ObservableObject {
             guard state.globals.lenses.count < 4 else { selectedLens = nil; return }
             edit("Place Lens") { $0.globals.lenses.append(Lens(u: Float(point.x), v: Float(point.y))) }
             selectedLens = state.globals.lenses.count-1
+            // edit() finished the previous gesture. Continue moving the new lens.
+            lastPoint = point
             lensDragBefore = state
             return
         }
@@ -649,7 +730,7 @@ final class EditorSession: ObservableObject {
         if mode == .lenses, let i = selectedLens, state.globals.lenses.indices.contains(i), lensDragBefore != nil {
             state.globals.lenses[i].u = Float(max(0,min(1,point.x))); state.globals.lenses[i].v = Float(max(0,min(1,point.y))); markRecoveryNeeded(); requestRender(); return
         }
-        if tool == .pins, let start = strokeStart, distance(start,point) >= 0.015 {
+        if mode == .brush, tool == .pins, let start = strokeStart, distance(start,point) >= 0.015 {
             let puck = MlsControl(su: Float(start.x), sv: Float(start.y), tu: Float(point.x), tv: Float(point.y))
             guard let warp = PinPull.warpFor(holds: holds.map { (Float($0.x), Float($0.y)) }, puck: puck,
                                             reach: pinReach, rubber: pinRubber, aspect: aspect) else { return }
@@ -694,7 +775,9 @@ final class EditorSession: ObservableObject {
         lastSampleTime = 0
     }
     func finishStroke(commitPendingEditing: Bool = true) {
+        #if os(macOS)
         if commitPendingEditing { document?.commitPendingEditing() }
+        #endif
         endContinuousEdit()
         commitStroke()
     }
@@ -702,7 +785,7 @@ final class EditorSession: ObservableObject {
         pumpTimer?.invalidate(); pumpTimer = nil
         defer { discardGesture() }
         if let before = lensDragBefore, before != state { registerUndo(before,name:"Move Lens"); changed(); return }
-        if tool == .pins && activeStroke == nil, let start = strokeStart, let end = lastPoint, distance(start,end)<0.015 {
+        if mode == .brush && tool == .pins && activeStroke == nil, let start = strokeStart, let end = lastPoint, distance(start,end)<0.015 {
             if let index = PinPull.nearestHold(holds: holds.map { (Float($0.x), Float($0.y)) },
                                               u: Float(end.x), v: Float(end.y), aspect: aspect) { holds.remove(at:index) }
             else if holds.count < PinPull.maxHolds { holds.append(end) }
@@ -728,10 +811,12 @@ final class EditorSession: ObservableObject {
     private func distance(_ a: CGPoint,_ b: CGPoint)->CGFloat { hypot((a.x-b.x)*CGFloat(aspect),a.y-b.y) }
     func applyCrop() {
         guard let rect = cropRect, rect.width > 0.02, rect.height > 0.02 else { return }
+        #if os(macOS)
         if state.log.revisions.contains(where: { $0.stroke != nil }) || !state.keyframes.isEmpty {
             let alert = NSAlert(); alert.messageText = L("Crop and start fresh goo?"); alert.informativeText = L("Cropping changes photo coordinates, so brush edits and GOOvie frames will be cleared. Undo restores them. The original photo is preserved."); alert.addButton(withTitle:L("Crop Photo")); alert.addButton(withTitle:L("Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        #endif
         do {
             let selection = CropRect(left: Float(rect.minX), top: Float(rect.minY),
                                      right: Float(rect.maxX), bottom: Float(rect.maxY))
@@ -763,6 +848,7 @@ final class EditorSession: ObservableObject {
     }
     func restoreFullPhoto() {
         guard state.crop != nil else { return }
+        #if os(macOS)
         if state.log.revisions.contains(where: { $0.stroke != nil }) || !state.keyframes.isEmpty || !state.globals.isIdentity {
             let alert = NSAlert()
             alert.messageText = L("Return to the full photo?")
@@ -770,6 +856,7 @@ final class EditorSession: ObservableObject {
             alert.addButton(withTitle: L("Return to Full Photo")); alert.addButton(withTitle: L("Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
+        #endif
         do {
             var restored = try Self.cropping(state, to: .full)
             restored.crop = nil

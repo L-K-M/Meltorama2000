@@ -656,3 +656,33 @@ may waive review; report that waiver rather than claiming review passed.
   status, review rounds completed, and whether it is merged.
 
 <!-- shared-rules:end -->
+
+## Native iPhone port
+
+Use Goodvantage team `RY935S6RFA` with automatic signing and bundle ID
+`ch.goodvantage.meltorama`. Run `env -u XCODE_XCCONFIG_FILE xcodebuild` with
+`DEVELOPMENT_TEAM=RY935S6RFA` and verify the signed TeamIdentifier before
+installing. See ios/README.md for the commands. The global override on this
+Mac selects the personal team. iOS rejects a cross-team upgrade of
+`ch.lkmc.meltorama.ios` even when Xcode signs it successfully. Keep that
+installation intact. The two apps have separate project shelves.
+
+Generate the iPhone project with `python3 ios/generate.py` before building
+with Xcode. Regenerate after adding files, changing resources, or bumping
+the Android version. XcodeGen derives the project, localized strings and
+version settings from tracked sources. The launcher uses the Android
+droplet paths and stops. The four GLES 3 shaders come directly from
+`GlShaders.kt`, including the high precision field samplers. Desktop GLSL
+has different precision defaults and cannot be substituted.
+
+The iPhone target compiles the same Swift core, session, thumbnailer and
+exporters as the Mac. iOS uses a private, backup-excluded project shelf and
+stroke history instead of NSDocument. Original image bytes stay fixed in
+one session. Changing Fusion invalidates the saved asset set, so the next
+checkpoint replaces the package atomically. The canvas preserves its
+coordinate transform through a stroke even when the dock collapses.
+All EAGL work runs on workers. Drain it before entering the background.
+
+The Debug launch argument `--device-check` exercises the real renderer,
+all tools, project round trip and exports in the app's temporary directory.
+It uses only bundled samples. See ios/README.md for the device procedure.

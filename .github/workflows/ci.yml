@@ -117,3 +117,24 @@ jobs:
             dist/meltorama-*-macos-*.zip.sha256
           if-no-files-found: error
           retention-days: 14
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate the iPhone project
+        run: |
+          command -v xcodegen || brew install xcodegen
+          python3 ios/generate.py
+      - name: Build the device target and check its offline resources
+        run: |
+          xcodebuild -project ios/Meltorama.xcodeproj -scheme Meltorama \
+            -configuration Debug -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/meltorama-ios" CODE_SIGNING_ALLOWED=NO build
+          APP="$RUNNER_TEMP/meltorama-ios/Build/Products/Debug-iphoneos/Meltorama.app"
+          for file in LICENSE goo-guy.png candy-blobs.png wordmark.webp \
+              quad_vert.glsl stamp_frag.glsl warp_vert.glsl warp_frag.glsl \
+              en.lproj/Localizable.strings zh-Hans.lproj/Localizable.strings; do
+            test -s "$APP/$file"
+          done
