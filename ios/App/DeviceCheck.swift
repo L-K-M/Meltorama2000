@@ -37,6 +37,9 @@ struct DeviceCheck: View {
     private func portrait<V: View>(_ view: V, name: String, width: CGFloat = 393) async throws {
         let host = UIHostingController(rootView: view.environment(\.verticalSizeClass, .regular)
             .preferredColorScheme(.dark).tint(.ice))
+        // The fixed size is the usable portrait area. The physical phone
+        // may be in landscape, with its camera inset on the left.
+        host.safeAreaRegions = []
         host.overrideUserInterfaceStyle = .dark
         host.view.frame = CGRect(x: 0, y: 0, width: width, height: width == 393 ? 768 : 590)
         guard let parent = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
@@ -133,7 +136,9 @@ struct DeviceCheck: View {
                           format != .gif || CGImageSourceGetCount(image) > 1 else { throw WarpError.invalidImage }
                 }
             }
-            guard editor.error == nil, editor.image !== original else { throw WarpError.renderingFailed }
+            guard editor.error == nil, let edited = editor.image,
+                  let before = original.dataProvider?.data, let after = edited.dataProvider?.data,
+                  !CFEqual(before, after) else { throw WarpError.renderingFailed }
             try await snapshot("edited")
             editor.mode = .crop
             editor.beginStroke(CGPoint(x: 0.2, y: 0.2))

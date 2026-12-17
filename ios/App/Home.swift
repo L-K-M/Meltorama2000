@@ -79,14 +79,15 @@ struct Home: View {
         .failureAlert($error)
         .confirmationDialog(L(pendingDelete.count > 1 ? "project_delete_all_title" : "project_delete_title"),
                             isPresented: Binding(get: { !pendingDelete.isEmpty },
-                                set: { if !$0 { pendingDelete = [] } }), titleVisibility: .visible) {
+                                set: { if !$0 { pendingDelete = [] } }), titleVisibility: .visible,
+                            presenting: pendingDelete) { items in
             Button(L("project_delete_confirm"), role: .destructive) {
-                do { try Shelf.remove(pendingDelete) }
+                do { try Shelf.remove(items) }
                 catch { self.error = localizedError(error).localizedDescription }
                 refresh()
             }
             Button(L("project_delete_cancel"), role: .cancel) {}
-        } message: { Text(L("Deletion is permanent. Exports in Photos will stay.")) }
+        } message: { _ in Text(L("Deletion is permanent. Exports in Photos will stay.")) }
     }
 
     private var console: some View {
