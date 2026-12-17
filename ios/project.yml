@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: 5.0
-    DEVELOPMENT_TEAM: 293A48LC7B
+    DEVELOPMENT_TEAM: RY935S6RFA
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"
     GENERATE_INFOPLIST_FILE: YES
@@ -41,7 +41,7 @@ targets:
       - sdk: OpenGLES.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ch.lkmc.meltorama.ios
+        PRODUCT_BUNDLE_IDENTIFIER: ch.goodvantage.meltorama
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

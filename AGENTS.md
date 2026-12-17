@@ -659,6 +659,14 @@ may waive review; report that waiver rather than claiming review passed.
 
 ## Native iPhone port
 
+Use Goodvantage team `RY935S6RFA` with automatic signing and bundle ID
+`ch.goodvantage.meltorama`. Run `env -u XCODE_XCCONFIG_FILE xcodebuild` with
+`DEVELOPMENT_TEAM=RY935S6RFA` and verify the signed TeamIdentifier before
+installing. See ios/README.md for the commands. The global override on this
+Mac selects the personal team. iOS rejects a cross-team upgrade of
+`ch.lkmc.meltorama.ios` even when Xcode signs it successfully. Keep that
+installation intact. The two apps have separate project shelves.
+
 Generate the iPhone project with `python3 ios/generate.py` before building
 with Xcode. Regenerate after adding files, changing resources, or bumping
 the Android version. XcodeGen derives the project, localized strings and

@@ -10,18 +10,24 @@ runtime code is included.
 
 Install Xcode, Python 3 and XcodeGen. From the repository root, set
 `DEVICE` to the paired iPhone identifier and `DERIVED` to an absolute
-build directory unique to your checkout. Set the development team and
-bundle identifier in `ios/project.yml` if you use a different account.
+build directory unique to your checkout. The command below bypasses the
+Mac's personal-team override for this build only. It checks the signed
+app before installing it. If you use another account, update both the
+team and bundle identifier in `ios/project.yml` and the commands below.
 
 ```sh
+set -e
 xcrun devicectl list devices
 python3 ios/generate.py
-xcodebuild -project ios/Meltorama.xcodeproj -scheme Meltorama \
+env -u XCODE_XCCONFIG_FILE xcodebuild -project ios/Meltorama.xcodeproj -scheme Meltorama \
   -configuration Debug -destination "platform=iOS,id=$DEVICE" \
   -derivedDataPath "$DERIVED" -allowProvisioningUpdates \
-  -allowProvisioningDeviceRegistration build
+  -allowProvisioningDeviceRegistration DEVELOPMENT_TEAM=RY935S6RFA CODE_SIGN_STYLE=Automatic build
 APP_PATH="$DERIVED/Build/Products/Debug-iphoneos/Meltorama.app"
-BUNDLE_ID=ch.lkmc.meltorama.ios
+BUNDLE_ID=ch.goodvantage.meltorama
+codesign --verify --deep --strict "$APP_PATH"
+codesign -dv --verbose=4 "$APP_PATH" 2>&1 | grep -Fx 'TeamIdentifier=RY935S6RFA'
+test "$(plutil -extract CFBundleIdentifier raw "$APP_PATH/Info.plist")" = "$BUNDLE_ID"
 xcrun devicectl device install app --device "$DEVICE" "$APP_PATH"
 xcrun devicectl device info apps --device "$DEVICE" --bundle-id "$BUNDLE_ID"
 xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE_ID"
