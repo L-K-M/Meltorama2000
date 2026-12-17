@@ -656,3 +656,25 @@ may waive review; report that waiver rather than claiming review passed.
   status, review rounds completed, and whether it is merged.
 
 <!-- shared-rules:end -->
+
+## Native iPhone port
+
+Generate the iPhone project with `python3 ios/generate.py` before building
+with Xcode. Regenerate after adding files, changing resources, or bumping
+the Android version. XcodeGen derives the project, localized strings and
+version settings from tracked sources. The launcher uses the Android
+droplet paths and stops. The four GLES 3 shaders come directly from
+`GlShaders.kt`, including the high precision field samplers. Desktop GLSL
+has different precision defaults and cannot be substituted.
+
+The iPhone target compiles the same Swift core, session, thumbnailer and
+exporters as the Mac. iOS uses a private, backup-excluded project shelf and
+stroke history instead of NSDocument. Original image bytes stay fixed in
+one session. Changing Fusion invalidates the saved asset set, so the next
+checkpoint replaces the package atomically. The canvas preserves its
+coordinate transform through a stroke even when the dock collapses.
+All EAGL work runs on workers. Drain it before entering the background.
+
+The Debug launch argument `--device-check` exercises the real renderer,
+all tools, project round trip and exports in the app's temporary directory.
+It uses only bundled samples. See ios/README.md for the device procedure.

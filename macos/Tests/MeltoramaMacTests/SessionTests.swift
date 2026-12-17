@@ -43,6 +43,22 @@ final class SessionTests: XCTestCase {
                stamps: [Stamp(cx: value, cy: 0.4, dx: 0.02, dy: 0.01)])
     }
 
+    @MainActor func testNewLensFollowsFirstDragWhilePinsAreSelected() async throws {
+        let document = try document(), session = document.session
+        defer { session.stopTimers() }
+        session.tool = .pins
+        session.mode = .lenses
+        action(document) {
+            session.beginStroke(CGPoint(x: 0.25, y: 0.25))
+            session.extendStroke(CGPoint(x: 0.6, y: 0.5))
+            session.finishStroke()
+        }
+        XCTAssertEqual(session.state.globals.lenses.first?.u, 0.6)
+        XCTAssertEqual(session.state.globals.lenses.first?.v, 0.5)
+        XCTAssertTrue(session.holds.isEmpty)
+        XCTAssertFalse(session.state.log.canUndo)
+    }
+
     @MainActor func testUndoBranchRetainsLaterPinAndNeverReusesItsID() async throws {
         let document = try document(), session = document.session
         defer { session.stopTimers() }

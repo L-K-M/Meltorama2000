@@ -13,6 +13,10 @@ an explicit `concurrency:` group, `timeout-minutes:` on every job, and
 - **Concurrency:** `ci-${{ github.ref }}`; cancels superseded **PR** runs
   only — never an in-progress `main` run, because a permanently "cancelled"
   main commit masks breakage and breaks bisection.
+- The `ios` job on macos-latest generates the Xcode project and checks
+  the unsigned iPhone build and its bundled resources within 25 minutes.
+  Signing and the on-device checks in [ios/README.md](ios/README.md)
+  run locally. CI does not distribute an iOS app.
 - **Job `android`** (45 min cap): checkout → license statement greps →
   wrapper-validation → Temurin JDK 17 → setup-gradle → `./gradlew
   testDebugUnitTest lintDebug assembleDebug` → third-party notices check on
