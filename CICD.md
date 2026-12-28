@@ -5,10 +5,15 @@ an explicit `concurrency:` group, `timeout-minutes:` on every job, and
 `gradle/actions/wrapper-validation` before anything executes the wrapper
 (supply-chain gate against a tampered `gradle-wrapper.jar`).
 
+**Mac jobs.** GitHub has few Mac machines, so the Mac jobs run only for releases and
+when started by hand (`gh workflow run ci.yml --ref <branch>`). On pull requests and
+pushes to `main` they are skipped.
+
 ## Workflows
 
 ### ci.yml — CI
-- **Triggers:** push to `main`, every PR, manual dispatch.
+- **Triggers:** push to `main`, `v*` tags, every PR, manual dispatch. The
+  `macos` and `ios` jobs run only for releases and manual dispatch.
 - **Permissions:** `contents: read`.
 - **Concurrency:** `ci-${{ github.ref }}`; cancels superseded **PR** runs
   only — never an in-progress `main` run, because a permanently "cancelled"
@@ -85,14 +90,15 @@ this workflow.
 
 ## Native macOS CI
 
-`ci.yml` also runs a `macos` job on the hosted Mac runner. It verifies the
+For releases and when started by hand, `ci.yml` also runs a `macos` job on
+the hosted Mac runner. It verifies the
 mechanical GLSL translation, runs Swift document/input/session/renderer/export
 tests, checks the build/install CLI in isolated temporary fixtures, and builds
 an independent ad-hoc-signed application zip, then checks that the app and
 zip carry `LICENSE` and `THIRD_PARTY_NOTICES.txt`. GPU tests
 explicitly skip when the runner has no accelerated display context; actual
 Mac smoke checks are recorded in `macos/VERIFICATION.md`. The native zip and
-SHA-256 sidecar are uploaded as PR/main artifacts. Local Developer ID signing
+SHA-256 sidecar are uploaded as that run's artifacts. Local Developer ID signing
 is available through `MELTORAMA_SIGN_IDENTITY`; distribution notarization
 requires the developer's Apple credentials.
 
