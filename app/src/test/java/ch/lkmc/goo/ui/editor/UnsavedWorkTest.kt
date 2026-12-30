@@ -1,7 +1,9 @@
 package ch.lkmc.goo.ui.editor
 
 import ch.lkmc.goo.engine.core.GlobalParams
+import ch.lkmc.goo.engine.core.GlobalWobble
 import ch.lkmc.goo.engine.core.Keyframe
+import ch.lkmc.goo.engine.core.LeverWobble
 import ch.lkmc.goo.engine.core.StrokeLog
 import ch.lkmc.goo.engine.core.StrokeRevisionId
 import kotlin.test.Test
@@ -115,6 +117,28 @@ class UnsavedWorkTest {
     fun `moving a lever after a write counts again`() {
         val written = state(canReset = true).written()
         assertTrue(written.copy(globals = GlobalParams(twirl = 0.4f)).hasUnwrittenChanges)
+    }
+
+    @Test
+    fun `setting a lever wobbling after a write counts again`() {
+        // The rig is in the project file but moves neither the log nor the
+        // levers, so nothing else in the signature notices it.
+        val written = state(canReset = true).written()
+        val rig = GlobalWobble().with(0, LeverWobble(rate = 2, depth = 0.5f))
+        val wobbling = written.copy(wobble = rig)
+        assertTrue(wobbling.hasUnwrittenChanges)
+        assertFalse(wobbling.written().hasUnwrittenChanges)
+    }
+
+    @Test
+    fun `going back to the plain photo after a write counts again`() {
+        // Reset, or undo down to nothing, leaves no work on screen, but the
+        // project on disk still has all of it.
+        val written = state(canReset = true).copy(revisionId = StrokeRevisionId(3)).written()
+        val plain = written.copy(canReset = false, revisionId = StrokeRevisionId(4))
+        assertFalse(plain.hasWork)
+        assertTrue(plain.hasUnwrittenChanges)
+        assertFalse(plain.written().hasUnwrittenChanges)
     }
 
     @Test

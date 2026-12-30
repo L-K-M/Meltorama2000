@@ -220,7 +220,7 @@ class EditorViewModel @Inject constructor(
          * "is what's on screen already on disk".
          */
         val signature: DocumentSignature
-            get() = DocumentSignature(revisionId, globals, keyframes, documentEpoch)
+            get() = DocumentSignature(revisionId, globals, wobble, keyframes, documentEpoch)
         /**
          * The selected pin is behind the live document: Punch and Update
          * would now produce different keyframes. Drives the strip's nudge
@@ -261,9 +261,13 @@ class EditorViewModel @Inject constructor(
          * whether the rail's Save bead is lit. There is deliberately no
          * "unsaved work" flag beside it any more — leaving saves, so the
          * only thing that can be unwritten is the last few seconds.
+         *
+         * [hasWork] only keeps an untouched photo off the shelf. Once a
+         * project is on disk, going back to the plain photo is a change
+         * like any other, or the next visit would show the old goo again.
          */
         val hasUnwrittenChanges: Boolean
-            get() = hasWork && signature != savedSignature
+            get() = (hasWork || savedSignature != null) && signature != savedSignature
     }
 
     /**
@@ -274,6 +278,7 @@ class EditorViewModel @Inject constructor(
     data class DocumentSignature(
         val revisionId: StrokeRevisionId?,
         val globals: GlobalParams,
+        val wobble: GlobalWobble,
         val keyframes: List<Keyframe>,
         val documentEpoch: Int,
     )
@@ -723,6 +728,8 @@ class EditorViewModel @Inject constructor(
                 cropRect = absolute
                 savedStateHandle[KEY_CROP] = absolute?.toArray()
                 savedStateHandle[KEY_GLOBALS] = GlobalParams().toArray()
+                savedStateHandle[KEY_LENSES] = Lens.pack(emptyList())
+                savedStateHandle[KEY_WOBBLE] = GlobalWobble().pack()
                 log.clearHistory()
                 _uiState.update {
                     it.copy(
