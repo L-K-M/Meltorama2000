@@ -1179,11 +1179,17 @@ class EditorViewModel @Inject constructor(
             pinWarp = warp,
         )
         log.push(stroke)
-        // The preview already shows exactly this, computed from the same
-        // base by the same pass — so there is nothing to redraw, and a
-        // rebuild here would be a visible hitch for no change. Re-arm
-        // the base so the next pull starts from what is now on screen.
-        engineBridge?.invoke { beginPins() }
+        // The preview usually shows exactly this already, and a rebuild
+        // here would be a visible hitch for no change. But a second finger
+        // on Undo or a lost context may have taken it off the field since
+        // the last drag event, so draw it once more. Commit it like any
+        // stroke, so that a lost context can replay it, and re-arm the
+        // base so the next pull starts from what is on screen.
+        engineBridge?.invoke {
+            previewPins(warp)
+            commit(stroke)
+            beginPins()
+        }
         refreshHistoryFlags()
     }
 

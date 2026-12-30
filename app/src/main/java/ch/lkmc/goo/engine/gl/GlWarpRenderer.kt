@@ -546,9 +546,12 @@ class GlWarpRenderer(
         if (!restored) f.clear()
         for (i in from until strokes.size) {
             if (i == plan.snapshotAfter) takeCheckpoint(f, strokes, i)
-            val stroke = strokes[i]
-            stampBatch(stroke, stroke.stamps)
+            replayInto(f, aspect, strokes[i])
         }
+        // An open Pins mode previews from its own copy of the field. After
+        // an undo that copy still holds the pull just taken back, and
+        // closing the mode would put it on screen again.
+        if (pinBase != null) beginPins()
     }
 
     /** Snapshot the field as it stands, standing for `strokes[0 until count]`. */
@@ -1067,7 +1070,14 @@ class GlWarpRenderer(
         // its texture name belongs to the context that just died.
         checkpoint = null
         checkpointStrokes = null
+        // And for the Rewind scratch fields and the Pins base. The mode
+        // itself is still open, so its base is taken again from the
+        // rebuilt field.
+        recallFields.clear()
+        val pinsOpen = pinBase != null
+        pinBase = null
         rebuildImageState()
+        if (pinsOpen) beginPins()
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
